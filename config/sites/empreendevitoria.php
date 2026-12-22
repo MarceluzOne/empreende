@@ -32,6 +32,14 @@ return [
     // de senha, já que o envio por e-mail não está ligado.
     'support_whatsapp' => env('EMPREENDE_SUPPORT_WHATSAPP', '5581982510723'),
 
+    // Áreas de interesse do currículo e da vaga. Os controllers antigos ainda
+    // têm cópias próprias desta lista; o banco de talentos já lê daqui.
+    'interest_areas' => [
+        'Administração', 'Tecnologia da Informação', 'Saúde', 'Educação',
+        'Construção Civil', 'Comércio e Vendas', 'Indústria', 'Logística',
+        'Gastronomia', 'Serviços Gerais', 'Jurídico', 'Contabilidade / Finanças', 'Outros',
+    ],
+
     'mail'           => [
         'from_address' => 'no-reply@empreendevitoria.pe.gov.br',
         'from_name'    => 'Empreende Vitória',

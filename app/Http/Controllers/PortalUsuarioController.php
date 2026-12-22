@@ -9,6 +9,7 @@ use App\Models\JobSeeker;
 use App\Models\JobVacancy;
 use App\Models\ServiceProvider;
 use App\Http\Requests\UpdatePasswordRequest;
+use App\Http\Requests\UpdateResumeVisibilityRequest;
 use App\Http\Requests\UpdateServiceProviderRequest;
 use App\Services\EventService;
 use App\Services\JobSeekerService;
@@ -205,6 +206,20 @@ class PortalUsuarioController extends Controller
         $this->service->update($perfil, $request->all());
 
         return redirect()->route('portal.usuario')->with('success', 'Currículo atualizado com sucesso!');
+    }
+
+    /**
+     * Liga ou desliga o currículo no banco de talentos do Portal da Empresa.
+     */
+    public function updateVisibilidade(UpdateResumeVisibilityRequest $request)
+    {
+        $visible = $request->boolean('visible');
+
+        $this->service->setVisibility($this->currentProfile(), $visible);
+
+        return back()->with('success', $visible
+            ? 'Seu currículo agora aparece na busca das empresas.'
+            : 'Seu currículo não aparece mais na busca das empresas.');
     }
 
     public function destroyCurriculo()

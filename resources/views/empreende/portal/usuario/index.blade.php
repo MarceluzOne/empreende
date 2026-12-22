@@ -130,6 +130,16 @@
   .profile-info p{font-size:14px;color:var(--muted)}
   .profile-actions{margin-left:auto;display:flex;gap:8px;flex-shrink:0}
 
+  /* ── Visibilidade do currículo para empresas ── */
+  .visibility-card{margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 22px;display:flex;align-items:center;gap:16px}
+  .visibility-card.is-on{border-color:#86efac;background:#f0fdf4}
+  .visibility-icon{width:42px;height:42px;border-radius:12px;background:var(--cream);color:var(--muted);display:grid;place-items:center;font-size:16px;flex-shrink:0}
+  .visibility-card.is-on .visibility-icon{background:#dcfce7;color:#166534}
+  .visibility-text{flex:1;min-width:0}
+  .visibility-text strong{display:block;font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;color:var(--ink);margin-bottom:2px}
+  .visibility-text span{font-size:13px;color:var(--muted);line-height:1.5}
+  @media(max-width:768px){.visibility-card{flex-direction:column;text-align:center}}
+
   /* ── Alert ── */
   .alert{padding:12px 18px;border-radius:10px;margin-bottom:20px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px}
   .alert-success{background:#dcfce7;border:1px solid #86efac;color:#166534}
@@ -325,7 +335,7 @@
     <div class="panel active" id="panel-perfil">
       <div class="panel-header">
         <div class="panel-title">Meu Perfil de Candidato</div>
-        <div class="panel-sub">Seu currículo visível para empresas parceiras.</div>
+        <div class="panel-sub">Seu currículo para candidaturas e para a busca das empresas parceiras.</div>
       </div>
 
       @if($perfil)
@@ -352,6 +362,32 @@
               </button>
             </form>
           </div>
+        </div>
+
+        {{-- Consentimento para o banco de talentos do Portal da Empresa --}}
+        <div class="visibility-card {{ $perfil->visible_to_companies ? 'is-on' : '' }}">
+          <div class="visibility-icon">
+            <i class="fas {{ $perfil->visible_to_companies ? 'fa-eye' : 'fa-eye-slash' }}"></i>
+          </div>
+          <div class="visibility-text">
+            <strong>
+              {{ $perfil->visible_to_companies ? 'Seu currículo aparece na busca das empresas' : 'Seu currículo não aparece na busca das empresas' }}
+            </strong>
+            <span>
+              @if($perfil->visible_to_companies)
+                Empresas cadastradas no portal podem encontrar você e ver seu currículo e seus contatos.
+              @else
+                Hoje só as empresas das vagas em que você se candidatar veem seu currículo.
+              @endif
+              @if($perfil->status !== 'active')
+                <br><em>Seu currículo está inativo: ele só volta a aparecer quando a equipe reativá-lo.</em>
+              @endif
+            </span>
+          </div>
+          <button type="button" class="btn-sm {{ $perfil->visible_to_companies ? 'btn-outline' : 'btn-brand' }}"
+                  onclick="openModal('modal-visibilidade')">
+            {{ $perfil->visible_to_companies ? 'Ocultar das empresas' : 'Deixar visível' }}
+          </button>
         </div>
       @else
         <div class="profile-card" style="justify-content:center;flex-direction:column;text-align:center;gap:16px;padding:48px">
@@ -765,6 +801,44 @@
   </div>
 </div>
 
+{{-- Modal: Confirmar visibilidade do currículo para empresas (update → amber) --}}
+@if($perfil)
+  @php $ficaraVisivel = ! $perfil->visible_to_companies; @endphp
+  <div class="modal-backdrop" id="modal-visibilidade">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:460px">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fas {{ $ficaraVisivel ? 'fa-eye' : 'fa-eye-slash' }}" style="color:#d97706;margin-right:8px"></i>
+          {{ $ficaraVisivel ? 'Deixar currículo visível?' : 'Ocultar currículo das empresas?' }}
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-visibilidade')" aria-label="Fechar">&times;</button>
+      </div>
+      <div style="font-size:14px;color:var(--muted);line-height:1.6">
+        @if($ficaraVisivel)
+          <p>Empresas cadastradas no Empreende Vitória poderão encontrar você pelo nome ou cargo e ver:</p>
+          <ul style="margin:10px 0 10px 20px">
+            <li>seu currículo completo (resumo, experiências, formação, idiomas e certificações);</li>
+            <li>seus contatos: e-mail, telefone/WhatsApp, LinkedIn e GitHub.</li>
+          </ul>
+          <p>Seu CPF nunca é mostrado. Você pode ocultar o currículo de novo quando quiser.</p>
+        @else
+          <p>Seu currículo sai da busca das empresas. As empresas das vagas em que você já se candidatou continuam vendo seu perfil.</p>
+        @endif
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="closeModal('modal-visibilidade')">Voltar</button>
+        <form method="POST" action="{{ route('portal.usuario.curriculo.visibility') }}">
+          @csrf @method('PATCH')
+          <input type="hidden" name="visible" value="{{ $ficaraVisivel ? 1 : 0 }}">
+          <button type="submit" class="btn-submit" style="background:#d97706">
+            <i class="fas fa-check"></i> {{ $ficaraVisivel ? 'Sim, deixar visível' : 'Sim, ocultar' }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+@endif
+
 {{-- Modal: Confirmar Cancelamento de Candidatura --}}
 <div class="modal-backdrop" id="modal-cancelar-candidatura">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
@@ -1108,6 +1182,9 @@
   }
   document.getElementById('modal-criar-perfil').addEventListener('click', function(e) {
     if (e.target === this) closeModal('modal-criar-perfil');
+  });
+  document.getElementById('modal-visibilidade')?.addEventListener('click', function(e) {
+    if (e.target === this) closeModal('modal-visibilidade');
   });
   document.getElementById('modal-alterar-senha').addEventListener('click', function(e) {
     if (e.target === this) closeModal('modal-alterar-senha');

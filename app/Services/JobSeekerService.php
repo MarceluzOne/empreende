@@ -60,6 +60,14 @@ class JobSeekerService
         return $seeker;
     }
 
+    /**
+     * Consentimento para aparecer no banco de talentos das empresas.
+     */
+    public function setVisibility(JobSeeker $seeker, bool $visible): void
+    {
+        $seeker->forceFill(['visible_to_companies' => $visible])->save();
+    }
+
     public function destroy(JobSeeker $seeker): void
     {
         $seeker->delete();

@@ -44,6 +44,7 @@ use App\Http\Controllers\PublicCertificateController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\ServiceProviderController;
 use App\Http\Controllers\SpeakerController;
+use App\Http\Controllers\TalentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -203,6 +204,8 @@ Route::middleware(['auth', 'check.user.type:usuario', 'account.cpf'])->group(fun
     Route::get('/portal/usuario/curriculo/editar', [PortalUsuarioController::class, 'editCurriculo'])->name('portal.usuario.curriculo.edit');
     Route::put('/portal/usuario/curriculo', [PortalUsuarioController::class, 'updateCurriculo'])->name('portal.usuario.curriculo.update');
     Route::delete('/portal/usuario/curriculo', [PortalUsuarioController::class, 'destroyCurriculo'])->name('portal.usuario.curriculo.destroy');
+    // Consentimento para aparecer no banco de talentos do Portal da Empresa
+    Route::patch('/portal/usuario/curriculo/visibilidade', [PortalUsuarioController::class, 'updateVisibilidade'])->name('portal.usuario.curriculo.visibility');
 
     // Cadastro de prestador de serviço (feito na página pública /servicos)
     Route::put('/portal/usuario/servicos/{service}', [PortalUsuarioController::class, 'updateServico'])->name('portal.usuario.servicos.update');
@@ -242,6 +245,10 @@ Route::middleware(['auth', 'check.user.type:empresa'])->group(function () {
 
     // Perfil do candidato (somente-leitura para empresa)
     Route::get('/portal/empresa/candidatos/{jobSeeker}', [PortalEmpresaController::class, 'showCandidato'])->name('portal.empresa.candidato.show');
+
+    // Banco de talentos: só currículos que o candidato deixou visíveis
+    Route::get('/portal/empresa/talentos', [TalentController::class, 'index'])->name('portal.empresa.talentos');
+    Route::get('/portal/empresa/talentos/{id}', [TalentController::class, 'show'])->name('portal.empresa.talentos.show');
 
     // Cadastro da vitrine (feito na página pública /empresas-locais)
     Route::put('/portal/empresa/vitrine/{service}', [PortalEmpresaController::class, 'updateServico'])->name('portal.empresa.servicos.update');
