@@ -145,9 +145,16 @@ Partial reutilizável: `resources/views/empreende/partials/confirm-modal.blade.p
 - Nunca commitar .env
 - PHP compatível com 8.0 — evitar sintaxes de versões superiores (enums, `readonly`,
   `never`, first-class callable syntax)
-- Lista de arquivos para subir: montar a partir da **última versão confirmada no servidor**,
-  não do último merge — merges anteriores podem não ter subido.
-- Depois de subir por FTP: apagar `storage/framework/views/*.php` (o FTP pode manter a data
-  antiga e o Blade não recompila) e, se existirem, `bootstrap/cache/config.php` e
-  `bootstrap/cache/routes-v7.php`.
+- **Pacote de deploy só pelo script** `deploy/build.ps1` (passo a passo em
+  `deploy/README.md` → "Deploy do dia a dia"). Ele exporta do commit, nunca da pasta de
+  trabalho, e compara com a tag `producao` (= última versão confirmada no servidor).
+  Nunca montar lista de arquivos à mão nem mandar subir da pasta do projeto — foi assim
+  que deploys ficaram pela metade (ago, out e nov/2026) e que código sem commit subiu.
+- Só sobe o que está na `main` com push feito.
+- Depois de subir: tela **Sistema → Versão** no backoffice tem que ficar verde (compara o
+  `deploy-manifest.json` com os arquivos do servidor) e o botão "Limpar cache" substitui
+  apagar `storage/framework/views/*.php` pelo FTP. A tela só abre para os e-mails de
+  `SISTEMA_VERSAO_USUARIOS` no `.env` (404 para os demais) — não trocar por papel ou
+  permissão: a tela de Equipe deixa qualquer admin atribuir qualquer papel.
+- Só com tudo verde e testado: `git tag -f producao <commit>` + `producao-AAAA-MM-DD`.
 - Erro 500 em produção: ler `storage/logs/laravel.log` no servidor. Nunca ligar `APP_DEBUG`.

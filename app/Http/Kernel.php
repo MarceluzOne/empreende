@@ -46,5 +46,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'check.user.type' => \App\Http\Middleware\CheckUserType::class,
         'account.cpf' => \App\Http\Middleware\EnsureAccountHasCpf::class,
+        'system.access' => \App\Http\Middleware\EnsureSystemAccess::class,
     ];
 }

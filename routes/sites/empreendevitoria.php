@@ -44,6 +44,7 @@ use App\Http\Controllers\PublicCertificateController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\ServiceProviderController;
 use App\Http\Controllers\SpeakerController;
+use App\Http\Controllers\SystemController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -181,6 +182,13 @@ Route::middleware(['auth', 'check.user.type:funcionario'])->prefix('portal/funci
         // Remover junto com CpfBackfillController e a view cpf-backfill.
         Route::get('backfill-cpf', [CpfBackfillController::class, 'index'])->name('cpf.backfill');
         Route::post('backfill-cpf', [CpfBackfillController::class, 'run'])->name('cpf.backfill.run');
+    });
+
+    // Conferência do deploy: só os e-mails de SISTEMA_VERSAO_USUARIOS (.env).
+    // Para qualquer outro usuário, inclusive admin, as rotas respondem 404.
+    Route::middleware(['system.access'])->group(function () {
+        Route::get('sistema/versao', [SystemController::class, 'version'])->name('system.version');
+        Route::post('sistema/limpar-cache', [SystemController::class, 'clearCache'])->name('system.cache.clear');
     });
 });
 

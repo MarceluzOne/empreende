@@ -24,6 +24,10 @@
 /storage/fonts/*
 !/storage/fonts/.gitkeep
 /vendor
+# gerado pelo deploy/build.ps1 a cada deploy; não é versionado
+/deploy-manifest.json
+# arquivo temporário da extensão PHP do editor
+/storage/framework/lsp-*.php
 Homestead.json
 Homestead.yaml
 Thumbs.db

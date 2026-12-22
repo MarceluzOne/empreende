@@ -3,6 +3,41 @@
 Servidor: hospedagem compartilhada, **acesso só por FTP** (FileZilla). Sem SSH,
 sem `artisan` remoto. Tudo é preparado localmente e enviado pronto.
 
+## Deploy do dia a dia (desde 2026-12-22)
+
+Por que existe: o FTP sobe arquivo a arquivo e nada avisa quando um fica para trás.
+Em 2026 três deploys subiram pela metade (uma view em agosto, a edição de candidato
+em outubro, o `RouteServiceProvider` em novembro — este deixou o login dando 429 por
+um mês) e um arquivo subiu da pasta do projeto com código sem commit.
+
+1. **Merge na `main` e push.** Só a `main` vai para produção.
+2. **Montar o pacote** (na raiz do projeto):
+   ```
+   powershell -ExecutionPolicy Bypass -File deploy\build.ps1
+   ```
+   Compara a tag `producao` com a `main` e cria `..\deploy-AAAA-MM-DD-<commit>\`
+   com os arquivos **exportados do commit**, o `deploy-manifest.json`, os SQL novos em
+   `_sql\` e um `LEIA-ME.txt` com os passos abaixo já preenchidos.
+   Opções: `-Desde <tag|commit>`, `-Ate <branch|commit>`, `-Destino <pasta>`.
+3. **SQL primeiro** (phpMyAdmin), se o LEIA-ME listar algum.
+4. **Subir as pastas do pacote** para `/laravel/`, sobrescrevendo.
+5. **Apagar no servidor** o que o LEIA-ME listar no passo 3 (removidos no git).
+6. **Subir `deploy-manifest.json`** para `/laravel/`.
+7. **Backoffice → Sistema → Versão**: tem que dizer "Servidor atualizado" com o commit
+   certo. Vermelho = subir de novo o arquivo listado, do pacote. Clicar "Limpar cache".
+8. **Testar** o que mudou.
+9. **Marcar a versão:** `git tag -f producao <commit>` e `git tag -f producao-AAAA-MM-DD <commit>`.
+
+**Acesso à tela Sistema → Versão:** só os e-mails listados em
+`SISTEMA_VERSAO_USUARIOS` no `/laravel/.env` (separados por vírgula). Para os demais,
+inclusive admins, o item some do menu e a rota responde 404.
+
+**Como a conferência funciona:** o manifesto tem o SHA-1 de cada arquivo de `app/`,
+`config/`, `lang/`, `resources/`, `routes/`, `bootstrap/app.php` e `composer.*`, com
+CRLF trocado por LF (o FTP mexe no fim de linha). A tela faz a mesma conta nos
+arquivos do servidor e também lista o que está **sobrando** nessas pastas. `public/` e
+`vendor/` ficam fora da conferência.
+
 ## Layout do servidor (validado)
 
 ```

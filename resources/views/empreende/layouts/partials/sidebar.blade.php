@@ -105,6 +105,16 @@
         </a>
         @endif
 
+        {{-- Só para os e-mails de SISTEMA_VERSAO_USUARIOS (.env) --}}
+        @if(\App\Support\SystemAccess::allows(auth()->user()))
+        <a href="{{ route('system.version') }}"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition
+                {{ request()->routeIs('system.*') ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
+            <i class="fas fa-code-branch w-4 text-center"></i>
+            Versão
+        </a>
+        @endif
+
         <a href="{{ route('profile.edit') }}"
             class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition
                 {{ request()->routeIs('profile.*') ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
