@@ -18,7 +18,7 @@ use RecursiveIteratorIterator;
 class DeployVerificationService
 {
     /**
-     * @return array{version: array, total: int, different: string[], missing: string[], extra: string[]}
+     * @return array{version: array, release: array, total: int, different: string[], missing: string[], extra: string[]}
      */
     public function verify(): array
     {
@@ -35,10 +35,30 @@ class DeployVerificationService
                 'committed_at' => $manifest['committed_at'] ?? null,
                 'generated_at' => $manifest['generated_at'] ?? null,
             ],
+            'release'   => $this->release($manifest),
             'total'     => count($files),
             'different' => $different,
             'missing'   => $missing,
             'extra'     => $this->extraFiles($files),
+        ];
+    }
+
+    /**
+     * O que entrou na versão e o que foi enviado no deploy, como o
+     * build.ps1 gravou. Manifestos antigos não têm esses campos: vêm vazios.
+     */
+    private function release(array $manifest): array
+    {
+        $deploy = $manifest['deploy'] ?? [];
+
+        return [
+            'from_short' => isset($deploy['from']) ? substr($deploy['from'], 0, 7) : null,
+            'from_ref'   => $deploy['from_ref'] ?? null,
+            'uploaded'   => $deploy['uploaded'] ?? [],
+            'deleted'    => $deploy['deleted'] ?? [],
+            'sql'        => $deploy['sql'] ?? [],
+            'changes'    => $manifest['changes'] ?? [],
+            'history'    => $manifest['history'] ?? [],
         ];
     }
 

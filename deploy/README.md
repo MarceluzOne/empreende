@@ -28,6 +28,12 @@ um mês) e um arquivo subiu da pasta do projeto com código sem commit.
 8. **Testar** o que mudou.
 9. **Marcar a versão:** `git tag -f producao <commit>` e `git tag -f producao-AAAA-MM-DD <commit>`.
 
+**O que a tela mostra além da conferência:** "O que entrou nesta versão" (lido das
+mensagens de commit desde a tag `producao`: assunto + bloco `Novidades:` — formato
+no `CLAUDE.md`), "Arquivos deste deploy" (enviados, removidos, SQL) e "Deploys
+anteriores" (um por tag `producao-AAAA-MM-DD`). Tudo vai gravado no
+`deploy-manifest.json`, então o servidor não precisa do git.
+
 **Acesso à tela Sistema → Versão:** só os e-mails listados em
 `SISTEMA_VERSAO_USUARIOS` no `/laravel/.env` (separados por vírgula). Para os demais,
 inclusive admins, o item some do menu e a rota responde 404.

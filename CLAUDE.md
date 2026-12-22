@@ -157,4 +157,18 @@ Partial reutilizável: `resources/views/empreende/partials/confirm-modal.blade.p
   `SISTEMA_VERSAO_USUARIOS` no `.env` (404 para os demais) — não trocar por papel ou
   permissão: a tela de Equipe deixa qualquer admin atribuir qualquer papel.
 - Só com tudo verde e testado: `git tag -f producao <commit>` + `producao-AAAA-MM-DD`.
+- **Mensagem de commit alimenta a tela Sistema → Versão** ("O que entrou nesta versão"):
+  assunto `tipo(area): título` (`feat` = Novidade, `fix` = Correção, `refactor`/`perf` =
+  Melhoria, `docs`) e, no corpo, um bloco `Novidades:` com uma linha `- ...` por item,
+  escrito para quem USA o sistema (o que a pessoa passa a conseguir fazer, onde fica), não
+  para quem programa. O detalhe técnico vai depois, separado por linha em branco:
+  ```
+  feat(talentos): banco de talentos no Portal da Empresa
+
+  Novidades:
+  - O candidato pode deixar o currículo visível para as empresas, no Portal do Usuário
+  - A empresa busca currículos por nome, função ou área em Portal da Empresa → Talentos
+
+  Detalhe técnico livre aqui.
+  ```
 - Erro 500 em produção: ler `storage/logs/laravel.log` no servidor. Nunca ligar `APP_DEBUG`.

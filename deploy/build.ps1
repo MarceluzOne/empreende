@@ -71,6 +71,68 @@ function Write-Utf8([string]$Caminho, [string]$Texto, [bool]$Bom) {
     [IO.File]::WriteAllText($Caminho, $Texto, (New-Object Text.UTF8Encoding $Bom))
 }
 
+# ── O que entrou em cada versão (lido das mensagens de commit) ────────────
+# Cada commit vira um item: o tipo e o título vêm do assunto ("feat(area):
+# título") e os detalhes do bloco "Novidades:" do corpo — uma linha "- ..."
+# por item, escrita para quem usa o sistema. Merges ficam de fora.
+
+# Linhas "- ..." logo abaixo de "Novidades:"; linha sem traço continua o item anterior.
+function Get-Novidades([string]$Corpo) {
+    $itens = New-Object System.Collections.Generic.List[string]
+    $dentro = $false
+    foreach ($linha in ($Corpo -split "`r?`n")) {
+        $texto = $linha.Trim()
+        if ($texto -match '^Novidades:$') { $dentro = $true; continue }
+        if (-not $dentro) { continue }
+        if ($texto -match '^[-*•]\s+(.+)$') { $itens.Add($Matches[1]) }
+        elseif ($texto -eq '' -and $itens.Count -gt 0) { break }
+        elseif ($texto -ne '' -and $itens.Count -gt 0) { $itens[$itens.Count - 1] += ' ' + $texto }
+    }
+    return , $itens
+}
+
+function ConvertTo-Change([string]$Hash, [string]$Data, [string]$Assunto, [string]$Corpo) {
+    $tipo = ''; $area = ''; $titulo = $Assunto
+    if ($Assunto -match '^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$') {
+        $tipo = $Matches[1]; $area = [string]$Matches[2]; $titulo = $Matches[3]
+    }
+    if ($titulo) { $titulo = $titulo.Substring(0, 1).ToUpper() + $titulo.Substring(1) }
+    return [ordered]@{
+        commit = $Hash; date = $Data; type = $tipo; scope = $area; title = $titulo
+        items  = (Get-Novidades $Corpo)
+    }
+}
+
+function Get-Changes([string]$Intervalo) {
+    $formato = '--format=%H%x1f%cI%x1f%s%x1f%b%x1e'
+    $saida = (@(Invoke-Git -c core.quotepath=off log --no-merges $formato $Intervalo)) -join "`n"
+    $lista = New-Object System.Collections.Generic.List[object]
+    foreach ($registro in ($saida -split [string][char]0x1e)) {
+        if (-not $registro.Trim()) { continue }
+        $campos = $registro.Trim() -split [string][char]0x1f, 4
+        $corpo = if ($campos.Count -gt 3) { $campos[3] } else { '' }
+        $lista.Add((ConvertTo-Change $campos[0] $campos[1] $campos[2] $corpo))
+    }
+    return , $lista
+}
+
+# Deploys anteriores: um por tag producao-AAAA-MM-DD (os últimos 10).
+function Get-History([string]$Ate) {
+    $tags = @(Invoke-Git tag --list 'producao-*' --sort=refname --merged $Ate)
+    $historico = New-Object System.Collections.Generic.List[object]
+    for ($i = 0; $i -lt $tags.Count; $i++) {
+        $sha = (Invoke-Git rev-parse --verify "$($tags[$i])^{commit}").Trim()
+        $intervalo = if ($i -gt 0) { "$($tags[$i - 1])..$($tags[$i])" } else { $null }
+        $historico.Insert(0, [ordered]@{
+            tag     = $tags[$i]
+            date    = $tags[$i].Substring('producao-'.Length)
+            commit  = $sha
+            changes = if ($intervalo) { Get-Changes $intervalo } else { New-Object System.Collections.Generic.List[object] }
+        })
+    }
+    return , [System.Collections.Generic.List[object]]@($historico | Select-Object -First 10)
+}
+
 # ── Versões ───────────────────────────────────────────────────────────────
 $raiz = (Invoke-Git rev-parse --show-toplevel).Trim()
 $shaDe = (Invoke-Git rev-parse --verify "$Desde^{commit}").Trim()
@@ -97,6 +159,7 @@ if (Test-Path $Destino) {
 
 # ── Classifica o que mudou ────────────────────────────────────────────────
 $subir = New-Object System.Collections.Generic.List[string]
+$enviados = New-Object System.Collections.Generic.List[object]   # para a tela: status + caminho
 $apagar = New-Object System.Collections.Generic.List[string]
 $sql = New-Object System.Collections.Generic.List[string]
 $ignorados = New-Object System.Collections.Generic.List[string]
@@ -108,10 +171,12 @@ foreach ($linha in $mudancas) {
     $doSite = ($caminho -match $PadraoSite) -or ($caminho -match $PadraoPublic)
 
     if ($doSite -and $status -eq 'D') { $apagar.Add($caminho) }
-    elseif ($doSite) { $subir.Add($caminho) }
+    elseif ($doSite) { $subir.Add($caminho); $enviados.Add([ordered]@{ status = $status; path = $caminho }) }
     elseif ($caminho -match $PadraoSql -and $status -ne 'D') { $sql.Add($caminho) }
     else { $ignorados.Add($caminho) }
 }
+
+$mudancasVersao = Get-Changes "$shaDe..$shaAte"
 
 # ── Exporta do commit (worktree temporária) e gera o manifesto ────────────
 $temp = Join-Path $env:TEMP ("empreende-build-{0}-{1}" -f $ateCurto, (Get-Random))
@@ -133,10 +198,20 @@ try {
         subject      = (Invoke-Git log -1 --format=%s $shaAte) -join ' '
         committed_at = (Invoke-Git log -1 --format=%cI $shaAte) -join ''
         generated_at = (Get-Date).ToString('o')
+        deploy       = [ordered]@{
+            from     = $shaDe
+            from_ref = $Desde
+            to_ref   = $Ate
+            uploaded = $enviados
+            deleted  = $apagar
+            sql      = $sql
+        }
+        changes      = $mudancasVersao
+        history      = (Get-History $shaAte)
         files        = $arquivos
     }
     # Sem BOM: o json_decode do PHP recusa o arquivo com BOM.
-    Write-Utf8 (Join-Path $Destino 'deploy-manifest.json') ($manifesto | ConvertTo-Json -Depth 3) $false
+    Write-Utf8 (Join-Path $Destino 'deploy-manifest.json') ($manifesto | ConvertTo-Json -Depth 8) $false
 }
 finally {
     & git worktree remove --force $temp | Out-Null
@@ -158,6 +233,14 @@ $l.Add("Gerado:   $(Get-Date -Format 'dd/MM/yyyy HH:mm')")
 $l.Add("Servidor: /home/prefeituradavito/laravel/")
 $l.Add("")
 foreach ($a in $avisos) { $l.Add("!! ATENÇÃO: $a"); $l.Add("") }
+
+$l.Add("O QUE ENTRA NESTA VERSÃO:")
+if ($mudancasVersao.Count -eq 0) { $l.Add("    (nada desde a última versão)") }
+foreach ($m in $mudancasVersao) {
+    $l.Add("    • $($m.title)")
+    foreach ($item in $m.items) { $l.Add("        - $item") }
+}
+$l.Add("")
 
 $l.Add("PASSO 1 — SQL no phpMyAdmin, ANTES dos arquivos (estão em _sql\, não sobem):")
 $l.Add((Format-Lista $sql 'nenhum'))

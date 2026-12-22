@@ -106,6 +106,113 @@
                 </div>
             @endif
         @endforeach
+
+        @php $release = $report['release']; @endphp
+
+        {{-- O que entrou nesta versão --}}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+            <h2 class="text-base font-bold text-gray-700 flex items-center gap-2 mb-1">
+                <i class="fas fa-list-check text-blue-500"></i> O que entrou nesta versão
+            </h2>
+            <p class="text-xs text-gray-400 mb-4">
+                @if($release['from_short'])
+                    Tudo o que mudou desde a versão {{ $release['from_short'] }}, a última publicada antes deste deploy.
+                @else
+                    Este manifesto foi gerado antes de o deploy registrar o que mudou.
+                @endif
+            </p>
+            @include('system.partials.change-list', ['changes' => $release['changes']])
+        </div>
+
+        {{-- Arquivos deste deploy --}}
+        @php
+            $statusLabels = ['A' => ['Novo', 'green'], 'M' => ['Alterado', 'blue']];
+            $sentCount    = count($release['uploaded']) + count($release['deleted']) + count($release['sql']);
+        @endphp
+        <div x-data="{ open: false }" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+            <button type="button" @click="open = ! open" class="w-full flex items-center justify-between text-left">
+                <span>
+                    <span class="text-base font-bold text-gray-700 flex items-center gap-2">
+                        <i class="fas fa-upload text-blue-500"></i> Arquivos deste deploy
+                    </span>
+                    <span class="block text-xs text-gray-400 mt-1">
+                        {{ count($release['uploaded']) }} enviado(s) · {{ count($release['deleted']) }} removido(s) · {{ count($release['sql']) }} script(s) SQL
+                    </span>
+                </span>
+                <i class="fas fa-chevron-down text-gray-400 transition" :class="open && 'rotate-180'"></i>
+            </button>
+
+            <div x-show="open" x-cloak class="mt-4 space-y-4">
+                @if($sentCount === 0)
+                    <p class="text-sm text-gray-400">Nenhum arquivo do site mudou neste deploy.</p>
+                @endif
+
+                @if(count($release['sql']))
+                    <div>
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">SQL rodado antes</p>
+                        @foreach($release['sql'] as $path)
+                            <p class="font-mono text-xs text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-1 break-all">{{ $path }}</p>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if(count($release['uploaded']))
+                    <div>
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Enviados</p>
+                        @foreach($release['uploaded'] as $file)
+                            @php [$label, $tone] = $statusLabels[$file['status'] ?? ''] ?? ['Alterado', 'blue']; @endphp
+                            <div class="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 mb-1">
+                                <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-{{ $tone }}-100 text-{{ $tone }}-700">{{ $label }}</span>
+                                <span class="font-mono text-xs text-gray-700 break-all">{{ $file['path'] ?? '' }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if(count($release['deleted']))
+                    <div>
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Removidos do servidor</p>
+                        @foreach($release['deleted'] as $path)
+                            <div class="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 mb-1">
+                                <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">Removido</span>
+                                <span class="font-mono text-xs text-gray-700 break-all line-through">{{ $path }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        {{-- Deploys anteriores --}}
+        @if(count($release['history']))
+            <div x-data="{ open: false }" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+                <button type="button" @click="open = ! open" class="w-full flex items-center justify-between text-left">
+                    <span>
+                        <span class="text-base font-bold text-gray-700 flex items-center gap-2">
+                            <i class="fas fa-clock-rotate-left text-blue-500"></i> Deploys anteriores
+                        </span>
+                        <span class="block text-xs text-gray-400 mt-1">{{ count($release['history']) }} registrado(s)</span>
+                    </span>
+                    <i class="fas fa-chevron-down text-gray-400 transition" :class="open && 'rotate-180'"></i>
+                </button>
+
+                <div x-show="open" x-cloak class="mt-4 space-y-5">
+                    @foreach($release['history'] as $past)
+                        <div>
+                            <p class="text-sm font-bold text-gray-700 mb-2">
+                                {{ \Illuminate\Support\Carbon::parse($past['date'])->format('d/m/Y') }}
+                                <span class="font-mono text-xs font-normal text-gray-400 ml-1">{{ substr($past['commit'] ?? '', 0, 7) }}</span>
+                            </p>
+                            @if(count($past['changes'] ?? []))
+                                @include('system.partials.change-list', ['changes' => $past['changes']])
+                            @else
+                                <p class="text-sm text-gray-400">Primeira versão registrada — sem detalhamento do que entrou.</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     @endif
 
     {{-- Limpar cache --}}
